@@ -1,7 +1,7 @@
 # Attendance Journeys session restriction
 
-This optional Moodle availability condition requires the corresponding Attendance Journeys development release
-(build 2026120804 or later). The target compatibility range is Moodle 4.5 to 5.3.
+This optional Moodle availability condition supports Moodle 4.5 to 5.3 and requires
+Attendance Journeys 1.3.0 (build 2026120807) or later on the same site.
 
 1. Install Attendance Journeys under `mod/attendancejourneys`.
 2. Install this condition under `availability/condition/ajsession`.
@@ -13,8 +13,8 @@ Only officially recorded full attendance meets a positive condition. A pending s
 record, an absence, a justified absence and an exemption do not meet it. Moodle reevaluates access from the saved record.
 A correction may remove access to the activity. Existing submissions are retained.
 
-Conditions can be combined using Moodle’s restriction sets. A cancelled, deleted or unresolved session does not
-satisfy the condition. After restoring or copying a course, check that each restriction points to its intended session,
+Conditions can be combined using Moodle’s restriction sets. An undated, cancelled, deleted or unresolved session
+does not satisfy the condition. After restoring or copying a course, check that each restriction points to its intended session,
 particularly when the attendance activity was excluded from the backup.
 
 The condition stores the source identifiers in Moodle’s availability settings. It reads the relevant participant’s
