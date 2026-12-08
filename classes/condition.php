@@ -66,7 +66,7 @@ final class condition extends \core_availability\condition {
     public function is_available($not, info $info, $grabthelot, $userid): bool {
         $cm = $info->get_modinfo()->get_cms()[$this->cmid] ?? null;
         $session = $cm ? session_access::get_session($cm, $this->sessionid) : false;
-        if (!$session || $session->cancelled) {
+        if (!$session || $session->cancelled || !empty($session->schedulepending)) {
             return false;
         }
         return session_access::has_full_presence($cm, $session, (int) $userid) !== (bool) $not;
@@ -83,7 +83,7 @@ final class condition extends \core_availability\condition {
     public function get_description($full, $not, info $info): string {
         $cm = $info->get_modinfo()->get_cms()[$this->cmid] ?? null;
         $session = $cm ? session_access::get_session($cm, $this->sessionid) : false;
-        if (!$session || $session->cancelled) {
+        if (!$session || $session->cancelled || !empty($session->schedulepending)) {
             return get_string('sessionunavailable', 'availability_ajsession');
         }
         return get_string($not ? 'requiresnotpresent' : 'requirespresent', 'availability_ajsession');

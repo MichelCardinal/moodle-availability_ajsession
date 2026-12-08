@@ -17,6 +17,7 @@
 namespace availability_ajsession;
 
 use core_availability\info_module;
+use core_availability\info_section;
 use mod_attendancejourneys\local\session_access;
 
 #[\PHPUnit\Framework\Attributes\CoversClass(condition::class)]
@@ -144,6 +145,100 @@ final class condition_test extends \advanced_testcase {
         $this->assertTrue($infos['&']->is_available($description, false, $groupstudent->id));
     }
 
+    public function test_section_combines_multiple_sessions_with_a_core_date_restriction(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course(['numsections' => 1]);
+        $student = $generator->create_and_enrol($course, 'student');
+        $teacher = $generator->create_and_enrol($course, 'editingteacher');
+        $source = $generator->create_module('attendancejourneys', ['course' => $course->id]);
+        $sessions = [];
+        $rules = [];
+        foreach ([1, 2, 3] as $day) {
+            $sessions[$day] = $DB->insert_record('attendancejourneys_sessions', (object) [
+                'attendancejourneysid' => $source->id, 'name' => "Day $day", 'location' => '',
+            ]);
+            $rules[$day] = (object) ['type' => 'ajsession', 'cm' => (int) $source->cmid, 'session' => $sessions[$day]];
+        }
+        $coursemodinfo = get_fast_modinfo($course, $student->id);
+        $section = $coursemodinfo->get_section_info(1, MUST_EXIST);
+        $date = (object) ['type' => 'date', 'd' => '>=', 't' => time() - DAYSECS];
+        $availability = ['op' => '&', 'showc' => [true, true, true], 'c' => [
+            $rules[1], ['op' => '|', 'c' => [$rules[2], $rules[3]]], $date,
+        ]];
+        $DB->set_field('course_sections', 'availability', json_encode($availability), ['id' => $section->id]);
+        rebuild_course_cache($course->id, true);
+        $info = new info_section(get_fast_modinfo($course, $student->id)->get_section_info(1, MUST_EXIST));
+
+        $description = '';
+        $records = [];
+        foreach ($sessions as $day => $sessionid) {
+            $records[$day] = $DB->insert_record('attendancejourneys_records', (object) [
+                'sessionid' => $sessionid, 'userid' => $student->id, 'status' => 'absent', 'takenby' => $teacher->id,
+            ]);
+        }
+        $this->assertFalse($info->is_available($description, false, $student->id));
+        $sequence = [
+            [1, 'present', false],
+            [2, 'present', true],
+            [2, 'absent', false],
+            [3, 'present', true],
+            [1, 'absent', false],
+            [1, 'present', true],
+        ];
+        foreach ($sequence as [$day, $status, $expected]) {
+            $DB->set_field('attendancejourneys_records', 'status', $status, ['id' => $records[$day]]);
+            $this->assertSame($expected, $info->is_available($description, false, $student->id));
+        }
+
+        $date->t = time() + DAYSECS;
+        $DB->set_field('course_sections', 'availability', json_encode($availability), ['id' => $section->id]);
+        rebuild_course_cache($course->id, true);
+        $info = new info_section(get_fast_modinfo($course, $student->id)->get_section_info(1, MUST_EXIST));
+        $this->assertFalse($info->is_available($description, false, $student->id));
+    }
+
+    public function test_approval_status_and_session_audience_govern_access(): void {
+        global $DB;
+
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator();
+        $course = $generator->create_course();
+        $student = $generator->create_and_enrol($course, 'student');
+        $group = $generator->create_group(['courseid' => $course->id]);
+        $source = $generator->create_module('attendancejourneys', ['course' => $course->id]);
+        $sessionid = $DB->insert_record('attendancejourneys_sessions', (object) [
+            'attendancejourneysid' => $source->id, 'name' => 'Day 1', 'location' => '', 'groupid' => $group->id,
+        ]);
+        $target = $generator->create_module('page', ['course' => $course->id, 'availability' => json_encode([
+            'op' => '&', 'showc' => [true], 'c' => [
+                ['type' => 'ajsession', 'cm' => (int) $source->cmid, 'session' => $sessionid],
+            ],
+        ])]);
+        $info = new info_module(get_fast_modinfo($course, $student->id)->get_cm($target->cmid));
+        $recordid = $DB->insert_record('attendancejourneys_records', (object) [
+            'sessionid' => $sessionid, 'userid' => $student->id, 'status' => 'present', 'takenby' => $student->id,
+        ]);
+        $description = '';
+        $DB->set_field('attendancejourneys_records', 'approved', 1, ['id' => $recordid]);
+        $this->assertFalse($info->is_available($description, false, $student->id));
+
+        groups_add_member($group, $student);
+        $DB->set_field('attendancejourneys_records', 'approved', 0, ['id' => $recordid]);
+        $this->assertFalse($info->is_available($description, false, $student->id));
+        $DB->set_field('attendancejourneys_records', 'approved', 1, ['id' => $recordid]);
+        foreach (['partial', 'excused', 'exempt', 'absent', 'present'] as $status) {
+            $DB->set_field('attendancejourneys_records', 'status', $status, ['id' => $recordid]);
+            $this->assertSame($status === 'present', $info->is_available($description, false, $student->id), $status);
+        }
+
+        $manual = $DB->get_record('enrol', ['courseid' => $course->id, 'enrol' => 'manual'], '*', MUST_EXIST);
+        enrol_get_plugin('manual')->update_user_enrol($manual, $student->id, ENROL_USER_SUSPENDED);
+        $this->assertFalse($info->is_available($description, false, $student->id));
+    }
+
     public function test_restore_remaps_the_source_activity_and_session(): void {
         $this->verify_restored_condition(true);
     }
@@ -175,7 +270,7 @@ final class condition_test extends \advanced_testcase {
         $course = $generator->create_course();
         $source = $generator->create_module('attendancejourneys', ['course' => $course->id]);
         $sessionid = $DB->insert_record('attendancejourneys_sessions', (object) [
-            'attendancejourneysid' => $source->id, 'name' => 'Day 1', 'location' => '',
+            'attendancejourneysid' => $source->id, 'name' => 'Day 1', 'location' => '', 'schedulepending' => 1,
         ]);
         $page = $generator->create_module('page', ['course' => $course->id, 'availability' => json_encode((object) [
             'op' => '&',
@@ -224,6 +319,9 @@ final class condition_test extends \advanced_testcase {
             $USER->id,
             $foreignsite ? \backup::TARGET_CURRENT_ADDING : \backup::TARGET_NEW_COURSE
         );
+        if ($includesource) {
+            $restore->get_plan()->get_setting('course_startdate')->set_value($course->startdate + 7 * DAYSECS);
+        }
         $this->assertTrue($restore->execute_precheck());
         $restore->execute_plan();
         $restore->destroy();
@@ -255,5 +353,29 @@ final class condition_test extends \advanced_testcase {
         $this->assertNotEquals($sessionid, $condition->session);
         $this->assertEquals($restoredsource->id, $condition->cm);
         $this->assertEquals($restoredsessionid, $condition->session);
+
+        $restoredsession = $DB->get_record('attendancejourneys_sessions', ['id' => $restoredsessionid], '*', MUST_EXIST);
+        $this->assertEquals(1, $restoredsession->schedulepending);
+        $this->assertEquals(0, $restoredsession->sessiondate);
+        $choices = session_access::get_selectable_sessions($restoredsource);
+        $this->assertStringContainsString(get_string('sessiondatepending', 'attendancejourneys'), $choices[0]['label']);
+        $student = $generator->create_and_enrol($restoredcourse, 'student');
+        $info = new info_module(get_fast_modinfo($restoredcourse, $student->id)->get_cm($restoredtarget->id));
+        $description = '';
+        $this->assertFalse($info->is_available($description, false, $student->id));
+        $negatedtarget = $generator->create_module('page', ['course' => $restoredcourse->id, 'availability' => json_encode([
+            'op' => '!&', 'c' => [$condition], 'show' => true,
+        ])]);
+        $negatedinfo = new info_module(get_fast_modinfo($restoredcourse, $student->id)->get_cm($negatedtarget->cmid));
+        $this->assertFalse($negatedinfo->is_available($description, false, $student->id));
+
+        $DB->update_record('attendancejourneys_sessions', (object) [
+            'id' => $restoredsessionid, 'sessiondate' => time() - DAYSECS, 'duration' => 60, 'schedulepending' => 0,
+        ]);
+        $this->assertFalse($info->is_available($description, false, $student->id));
+        $DB->insert_record('attendancejourneys_records', [
+            'sessionid' => $restoredsessionid, 'userid' => $student->id, 'status' => 'present', 'takenby' => $USER->id,
+        ]);
+        $this->assertTrue($info->is_available($description, false, $student->id));
     }
 }

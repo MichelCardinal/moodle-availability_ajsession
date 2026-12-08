@@ -25,9 +25,9 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'availability_ajsession';
-$plugin->version = 2026120803;
+$plugin->version = 2026120804;
 $plugin->requires = 2024100700;
 $plugin->supported = [405, 503];
 $plugin->maturity = MATURITY_RC;
-$plugin->release = '1.0.0-rc3';
-$plugin->dependencies = ['mod_attendancejourneys' => 2026120803];
+$plugin->release = '1.0.0-rc4';
+$plugin->dependencies = ['mod_attendancejourneys' => 2026120804];

@@ -1,7 +1,7 @@
 # Présence à une séance
 
 Ce complément ajoute la condition **Présence à une séance** dans **Restreindre l’accès → Ajouter une restriction**.
-L’administrateur installe Attendance Journeys 1.3.0 RC3 et le complément dans le même Moodle de test.
+L’administrateur installe Attendance Journeys (build 2026120804 ou suivant) et le complément dans le même Moodle.
 
 Pour ouvrir un devoir uniquement aux personnes présentes au jour 1, ajoutez la condition dans les paramètres du devoir.
 Choisissez le jour 1 dans la liste, qui indique aussi le nom de l’activité d’assiduité, le parcours et la date. Le choix
