@@ -118,9 +118,15 @@ final class condition extends \core_availability\condition {
             if ($this->sessionid) {
                 return true;
             }
-        } else if ($DB->record_exists('course_modules', ['id' => $this->cmid, 'course' => $courseid])) {
-            // A target duplicated in the same course may keep its original source.
-            return false;
+        } else {
+            $task = info::get_restore_task($restoreid);
+            // Retain the reference only for a copy in the original course on the original site.
+            if (
+                $task->is_samesite() && (int) $task->get_old_courseid() === (int) $courseid &&
+                $DB->record_exists('course_modules', ['id' => $this->cmid, 'course' => $courseid])
+            ) {
+                return false;
+            }
         }
 
         $this->cmid = 0;

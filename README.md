@@ -1,7 +1,7 @@
 # Attendance Journeys session restriction
 
 This optional Moodle availability condition requires the corresponding Attendance Journeys development release
-(1.3.0 RC2, build 2026120802 or later). The target compatibility range is Moodle 4.5 to 5.3.
+(1.3.0 RC3, build 2026120803 or later). The target compatibility range is Moodle 4.5 to 5.3.
 
 1. Install Attendance Journeys under `mod/attendancejourneys`.
 2. Install this condition under `availability/condition/ajsession`.

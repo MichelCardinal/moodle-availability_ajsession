@@ -152,12 +152,17 @@ final class condition_test extends \advanced_testcase {
         $this->verify_restored_condition(false);
     }
 
+    public function test_restore_does_not_reuse_foreign_source_ids(): void {
+        $this->verify_restored_condition(false, true);
+    }
+
     /**
      * Restores the condition with its source activity or without it.
      *
      * @param bool $includesource Whether to include the source of the restriction in the backup.
+     * @param bool $foreignsite Whether to simulate restoring from another site with colliding IDs.
      */
-    private function verify_restored_condition(bool $includesource): void {
+    private function verify_restored_condition(bool $includesource, bool $foreignsite = false): void {
         global $CFG, $DB, $USER;
 
         require_once($CFG->dirroot . '/course/lib.php');
@@ -198,17 +203,26 @@ final class condition_test extends \advanced_testcase {
             $USER->id
         );
         $backupid = $backup->get_backupid();
+        $basepath = $backup->get_plan()->get_basepath();
         $backup->execute_plan();
         $backup->destroy();
 
-        $restoredcourse = $generator->create_course();
+        if ($foreignsite) {
+            $manifest = $basepath . '/moodle_backup.xml';
+            $xml = file_get_contents($manifest);
+            $xml = str_replace(md5(get_site_identifier()), md5('fictional external Moodle'), $xml, $count);
+            $this->assertGreaterThan(0, $count);
+            file_put_contents($manifest, $xml);
+        }
+
+        $restoredcourse = $foreignsite ? $course : $generator->create_course();
         $restore = new \restore_controller(
             $backupid,
             $restoredcourse->id,
             \backup::INTERACTIVE_NO,
             \backup::MODE_GENERAL,
             $USER->id,
-            \backup::TARGET_NEW_COURSE
+            $foreignsite ? \backup::TARGET_CURRENT_ADDING : \backup::TARGET_NEW_COURSE
         );
         $this->assertTrue($restore->execute_precheck());
         $restore->execute_plan();
@@ -216,11 +230,16 @@ final class condition_test extends \advanced_testcase {
 
         $modinfo = get_fast_modinfo($restoredcourse);
         $targets = $modinfo->get_instances_of('page');
-        $restoredtarget = reset($targets);
+        $restoredtarget = $foreignsite ? end($targets) : reset($targets);
         $condition = json_decode($restoredtarget->availability)->c[0];
         $sources = $modinfo->get_instances_of('attendancejourneys');
         if (!$includesource) {
-            $this->assertEmpty($sources);
+            if ($foreignsite) {
+                $this->assertCount(1, $sources);
+                $this->assertNotEquals($page->cmid, $restoredtarget->id);
+            } else {
+                $this->assertEmpty($sources);
+            }
             $this->assertEquals(0, $condition->cm);
             $this->assertEquals(0, $condition->session);
             $info = new info_module($restoredtarget);
