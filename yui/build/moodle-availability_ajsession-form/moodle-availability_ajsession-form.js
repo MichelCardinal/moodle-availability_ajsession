@@ -1,22 +1,21 @@
 YUI.add('moodle-availability_ajsession-form', function (Y, NAME) {
 
-/* global M */
-
 /**
  * Form editor for an Attendance Journeys session restriction.
  *
  * @module moodle-availability_ajsession-form
  */
 
-M.availability_ajsession = M.availability_ajsession || {};
-M.availability_ajsession.form = Y.Object(M.core_availability.plugin);
+var component = 'availability_ajsession';
+var form = Y.Object(M.core_availability.plugin);
+M[component] = M[component] || {};
+M[component].form = form;
 
-M.availability_ajsession.form.initInner = function(choices) {
+form.initInner = function(choices) {
     this.choices = choices;
 };
 
-M.availability_ajsession.form.getNode = function(json) {
-    var component = 'availability_ajsession';
+form.getNode = function(json) {
     var node = Y.Node.create('<label><span class="accesshide"></span> <select class="custom-select"></select></label>');
     node.one('span').set('text', M.util.get_string('labelsession', component));
     var select = node.one('select');
@@ -45,13 +44,13 @@ M.availability_ajsession.form.getNode = function(json) {
     return node;
 };
 
-M.availability_ajsession.form.fillValue = function(value, node) {
+form.fillValue = function(value, node) {
     var ids = node.one('select').get('value').split(':');
     value.cm = Number(ids[0]) || 0;
     value.session = Number(ids[1]) || 0;
 };
 
-M.availability_ajsession.form.fillErrors = function(errors, node) {
+form.fillErrors = function(errors, node) {
     if (!node.one('select').get('value')) {
         errors.push('availability_ajsession:errorselectsession');
     }
