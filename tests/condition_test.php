@@ -54,7 +54,8 @@ final class condition_test extends \advanced_testcase {
         $sourcecm = get_fast_modinfo($course, $teacher->id)->get_cm($source->cmid);
         $choices = session_access::get_selectable_sessions($sourcecm);
         $this->assertSame($sessionid, $choices[0]['session']);
-        $this->assertStringContainsString('Five-day journey · Day 1', $choices[0]['label']);
+        $this->assertStringStartsWith('Day 1 · ', $choices[0]['label']);
+        $this->assertStringContainsString(' · Five-day journey · ', $choices[0]['label']);
         $this->setUser($student);
         $this->assertSame([], session_access::get_selectable_sessions($sourcecm));
 
