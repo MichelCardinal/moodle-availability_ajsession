@@ -1,0 +1,8 @@
+{
+  "name": "moodle-availability_ajsession-form",
+  "builds": {
+    "moodle-availability_ajsession-form": {
+      "jsfiles": ["form.js"]
+    }
+  }
+}

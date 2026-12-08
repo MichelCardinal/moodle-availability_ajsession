@@ -1,0 +1,5 @@
+{
+  "moodle-availability_ajsession-form": {
+    "requires": ["base", "node", "event", "moodle-core_availability-form"]
+  }
+}
